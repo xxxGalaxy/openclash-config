@@ -1,0 +1,509 @@
+# =====================================================================
+# 自写 OpenClash 配置 v2（草稿，2026-12-01）：mesl 为主力机场
+# 基于 v1（home.template.yaml）；规则、规则集、DNS 处理与 v1 相同，只改了订阅和策略组。
+#
+# 本文件只管四块：节点、机场订阅(proxy-providers)、策略组、规则集+规则。
+# 以下由 OpenClash 插件按设置注入，这里故意不写：
+#   端口 / external-controller / tun / sniffer / ntp / hosts / authentication / geox-url
+# dns 整段 + DNS-Out 策略组由 overwrite 模块 02 追加（第一版保留 02 不动）：
+#   - 本文件不要定义 DNS-Out，否则和 02 重名。
+#   - 02 引用了本文件里的 dmit-reality、🔰国外流量、AI家宽、rule-set:direct，改名前先改 02。
+# 部署时必须停用 overwrite 模块 01 / 03 / 04 / 05：
+#   它们 config=all，会对本文件再追加一遍，dmit-reality 等会重名导致内核起不来。
+# 防泄漏：mihomo 里组内没有任何节点时会自动塞一个 COMPATIBLE，它就是 DIRECT（真实 IP 直连）。
+#   所以凡是只靠订阅的组都放了一个 REJECT 兜底：订阅拉不到时拒绝连接，而不是直连。
+# 双花括号占位符由 fill_secrets.sh 在路由器上填入；本草稿不含任何密钥。
+# =====================================================================
+
+mode: rule
+unified-delay: true
+tcp-concurrent: true
+
+# ---------------------------------------------------------------------
+# 自己的节点
+# ---------------------------------------------------------------------
+proxies:
+  - name: dmit-reality
+    type: vless
+    server: "{{DMIT_SERVER}}"
+    port: 443
+    uuid: "{{DMIT_UUID}}"
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: support.amd.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: "{{DMIT_PBK}}"
+      short-id: "{{DMIT_SID}}"
+      support-x25519mlkem768: true
+
+# ---------------------------------------------------------------------
+# 机场订阅：只当节点来源。换机场 = 改这里的 url。
+# v2：mesl 为主力，weini、ikuuu 降为备用。
+# ---------------------------------------------------------------------
+proxy-providers:
+  # ---- 主力：mesl ----
+  # flag=anytls，全部是 anytls 节点（约 171 个，其中约 50 个家宽）。
+  # UA 必须是 clash-verge，用 "Clash" 会返回 0 个节点。
+  mesl:
+    type: http
+    url: "{{MESL_URL}}"
+    path: ./proxy_provider/mesl.yaml
+    interval: 43200
+    # 国内直连能否拉到未验证，经 dmit 下载更稳（一次约 360 KB）
+    proxy: dmit-reality
+    header:
+      User-Agent: ["clash-verge/v2.4.5"]
+    exclude-filter: "(?i)剩余|到期|官网|套餐|重置"
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 600
+      lazy: true
+
+  # ---- 备用：weini、ikuuu ----
+  # 停用某个时：删掉它的 provider，再把 📦备用机场 use 里的名字删掉。
+  weini:
+    type: http
+    url: "{{WEINI_URL}}"
+    path: ./proxy_provider/weini.yaml
+    interval: 86400
+    # 订阅域名在国内直连会被断开（EOF），经 dmit 下载
+    proxy: dmit-reality
+    header:
+      User-Agent: ["clash-verge/v2.4.5"]
+    exclude-filter: "(?i)剩余|到期|官网|套餐|重置"
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 1800
+      lazy: true
+  ikuuu:
+    type: http
+    url: "{{IKUUU_URL}}"
+    path: ./proxy_provider/ikuuu.yaml
+    interval: 86400
+    header:
+      User-Agent: ["clash-verge/v2.4.5"]
+    exclude-filter: "(?i)剩余|到期|官网|套餐|重置"
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 1800
+      lazy: true
+
+# ---------------------------------------------------------------------
+# 策略组
+# 自动测速、地区组、备用组排除 2x 及以上倍率：
+#   兼容两种写法 "| 3x"（weini）和 "[3X]"（mesl）；0.x / 1x 保留。
+# 高倍率节点仍可在 🎯手动选择 / 📦备用机场 里手动选。
+# 凡是只靠订阅的组都设了 empty-fallback: REJECT（或带一个子组作静态成员），订阅为空时不会退化成直连。
+# 2026-12-04：url-test 组的 REJECT 成员改为 empty-fallback（节点被误判全挂时不再卡在 REJECT）。
+# ---------------------------------------------------------------------
+proxy-groups:
+  - name: 🔰国外流量
+    type: select
+    proxies:
+      - 🛟自动切换
+      - ✈️自动测速
+      - 🇭🇰香港
+      - 🇯🇵日本
+      - 🇸🇬新加坡
+      - 🇺🇸美国
+      - 🇹🇼台湾
+      - 🎯手动选择
+      - 📦备用机场
+
+  # 主力 mesl 不可用（订阅 403 / 节点全挂）时自动切到备用机场。
+  # 两边都不可用时 fallback 退回第一个成员 ✈️自动测速；mesl 为空时它是 REJECT，仍然不会直连。
+  - name: 🛟自动切换
+    type: fallback
+    proxies:
+      - ✈️自动测速
+      - 📦备用机场
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+
+  # mesl 节点多，测速间隔放宽到 10 分钟，减轻路由器负担
+  - name: ✈️自动测速
+    type: url-test
+    # 订阅为空时拒绝连接，防止退化成 COMPATIBLE(=直连)。不再把 REJECT 写成成员：
+    # 写成成员时它排在节点前面，节点被误判全挂就会落到 REJECT；现在会退回第一个节点。
+    empty-fallback: REJECT
+    use:
+      - mesl
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 600
+    tolerance: 50
+
+  - name: 🇭🇰香港
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - mesl
+    filter: "香港|HK"
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: 🇯🇵日本
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - mesl
+    filter: "日本|JP"
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: 🇸🇬新加坡
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - mesl
+    filter: "新加坡|SG"
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: 🇺🇸美国
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - mesl
+    filter: "美国|US"
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: 🇹🇼台湾
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - mesl
+    filter: "台湾|TW"
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  # mesl 全部节点手动挑选。第一个静态成员是默认值，所以默认等于自动测速。
+  - name: 🎯手动选择
+    type: select
+    proxies:
+      - ✈️自动测速
+    use:
+      - mesl
+
+  - name: 📦备用机场
+    type: url-test
+    empty-fallback: REJECT
+    use:
+      - weini
+      - ikuuu
+    exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
+    url: https://www.gstatic.com/generate_204
+    interval: 600
+    tolerance: 50
+
+  # 兜底流量。不含 DIRECT，防止误选后用真实 IP 出去。
+  - name: ⚓️其他流量
+    type: select
+    proxies:
+      - 🔰国外流量
+      - 🛟自动切换
+
+  - name: AI家宽
+    type: select
+    proxies:
+      - dmit-reality
+
+  # PayPal：默认 dmit（美国家宽），可切机场。
+  - name: 💳PayPal
+    type: select
+    proxies:
+      - dmit-reality
+      - 🔰国外流量
+
+  # 加密货币（Binance、Bybit）：默认机场。
+  # 注意：Binance / Bybit 限制美国 IP，dmit 出口是美国家宽，切过去可能被拒。
+  - name: 🪙加密货币
+    type: select
+    proxies:
+      - 🔰国外流量
+      - dmit-reality
+
+  # Apple 全部（域名、17.0.0.0/8、APNs）。默认走机场，可手动切 DIRECT。
+  # 注意：选 DIRECT 时 Apple 流量用真实 IP 直连。
+  - name: 🍎苹果服务
+    type: select
+    proxies:
+      - 🔰国外流量
+      - DIRECT
+
+  - name: 广告过滤
+    type: select
+    proxies:
+      - REJECT
+      - DIRECT
+# ---------------------------------------------------------------------
+# 规则集：全部来自公共仓库（jsdelivr CDN），不再依赖机场域名。
+# direct 名字不能改：02 模块的 nameserver-policy 引用 rule-set:direct。
+# ---------------------------------------------------------------------
+rule-providers:
+  direct:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/cn.mrs
+    path: ./rule_provider/direct.mrs
+    interval: 86400
+  cn-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/cn.mrs
+    path: ./rule_provider/cn-ip.mrs
+    interval: 86400
+  private:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/private.mrs
+    path: ./rule_provider/private.mrs
+    interval: 86400
+  private-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/private.mrs
+    path: ./rule_provider/private-ip.mrs
+    interval: 86400
+  anthropic:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/anthropic.mrs
+    path: ./rule_provider/anthropic.mrs
+    interval: 86400
+  openai:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/openai.mrs
+    path: ./rule_provider/openai.mrs
+    interval: 86400
+  apple:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/apple.mrs
+    path: ./rule_provider/apple.mrs
+    interval: 86400
+  icloud:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/icloud.mrs
+    path: ./rule_provider/icloud.mrs
+    interval: 86400
+  google:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/google.mrs
+    path: ./rule_provider/google.mrs
+    interval: 86400
+  telegram:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geoip/telegram.mrs
+    path: ./rule_provider/telegram.mrs
+    interval: 86400
+  proxy:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/geolocation-!cn.mrs"
+    path: ./rule_provider/proxy.mrs
+    interval: 86400
+  paypal:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/paypal.mrs
+    path: ./rule_provider/paypal.mrs
+    interval: 86400
+  binance:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/binance.mrs
+    path: ./rule_provider/binance.mrs
+    interval: 86400
+  bybit:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/bybit.mrs
+    path: ./rule_provider/bybit.mrs
+    interval: 86400
+  # 广告：anti-AD 纯域名列表（约 10.8 万条，纯文本，比原来 20 万条 yaml 轻）。
+  # 内存紧张时可换成 MetaCubeX 的 geosite/category-ads-all.mrs（约 900 条，覆盖少得多）。
+  ads:
+    type: http
+    behavior: domain
+    format: text
+    url: https://testingcf.jsdelivr.net/gh/privacy-protection-tools/anti-AD@master/anti-ad-domains.txt
+    path: ./rule_provider/anti-ad.txt
+    interval: 86400
+
+# ---------------------------------------------------------------------
+# 规则（从上到下匹配）
+# ---------------------------------------------------------------------
+rules:
+  # --- 防环路：VPS 本身与 AT&T 出口必须直连 ---
+  - IP-CIDR,{{DMIT_IP}}/32,DIRECT,no-resolve
+  - IP-CIDR,{{ATT_EXIT_IP}}/32,DIRECT,no-resolve
+
+  # --- 局域网 ---
+  - RULE-SET,private,DIRECT
+  - RULE-SET,private-ip,DIRECT,no-resolve
+
+  # --- AI → 家宽 ---
+  - RULE-SET,anthropic,AI家宽
+  - RULE-SET,openai,AI家宽
+  - DOMAIN-SUFFIX,chatgpt.com,AI家宽
+  - DOMAIN-SUFFIX,openai.com,AI家宽
+  - DOMAIN-SUFFIX,oaistatic.com,AI家宽
+  - DOMAIN-SUFFIX,oaiusercontent.com,AI家宽
+  - DOMAIN-SUFFIX,claude.ai,AI家宽
+  - DOMAIN-SUFFIX,claude.com,AI家宽
+  - DOMAIN-SUFFIX,anthropic.com,AI家宽
+
+  # --- IP 检测站（让检测结果和 AI 出口一致）---
+  - DOMAIN-SUFFIX,ipinfo.io,AI家宽
+  - DOMAIN-SUFFIX,ipify.org,AI家宽
+  - DOMAIN-SUFFIX,ip.net.coffee,AI家宽
+  - DOMAIN-SUFFIX,ippure.com,AI家宽
+
+  # --- WiFi Calling（T-Mobile）→ 家宽 ---
+  # IKE/IPsec 走 UDP 500/4500，按端口匹配。
+  # 注意：局域网里其他 IPsec VPN 的流量也会走家宽。
+  - DOMAIN-SUFFIX,3gppnetwork.org,AI家宽
+  - DOMAIN-SUFFIX,t-mobile.com,AI家宽
+  - DOMAIN,fp-us-tmobile.rcs.telephony.goog,AI家宽
+  - AND,((NETWORK,udp),(DST-PORT,500)),AI家宽
+  - AND,((NETWORK,udp),(DST-PORT,4500)),AI家宽
+
+  # --- 腾讯云 ASN 直连 ---
+  - IP-ASN,132203,DIRECT,no-resolve
+
+  # --- OneDrive / 微软登录 直连 ---
+  - DOMAIN-SUFFIX,live.com,DIRECT
+  - DOMAIN-SUFFIX,microsoftonline.com,DIRECT
+  - DOMAIN-SUFFIX,msauth.net,DIRECT
+  - DOMAIN-SUFFIX,msftauth.net,DIRECT
+  - DOMAIN-SUFFIX,onedrive.com,DIRECT
+  - DOMAIN-SUFFIX,1drv.com,DIRECT
+  - DOMAIN-SUFFIX,sharepoint.com,DIRECT
+
+  # --- Google Gemini 与 Google 登录 → 家宽 ---
+  - DOMAIN,gemini.google.com,AI家宽
+  - DOMAIN,geminiweb-pa.googleapis.com,AI家宽
+  - DOMAIN,geminiweb-pa.clients.google.com,AI家宽
+  - DOMAIN,aistudio.google.com,AI家宽
+  - DOMAIN,ai.google.dev,AI家宽
+  - DOMAIN,generativelanguage.googleapis.com,AI家宽
+  - DOMAIN,deepmind.google,AI家宽
+  - DOMAIN-SUFFIX,deepmind.com,AI家宽
+  - DOMAIN-SUFFIX,makersuite.google.com,AI家宽
+  - DOMAIN,accounts.google.com,AI家宽
+  - DOMAIN,oauth2.googleapis.com,AI家宽
+  - DOMAIN,securetoken.googleapis.com,AI家宽
+
+  # --- Grok / X → 家宽 ---
+  - DOMAIN-SUFFIX,grok.com,AI家宽
+  - DOMAIN-SUFFIX,x.ai,AI家宽
+  - DOMAIN-SUFFIX,xai.dev,AI家宽
+  - DOMAIN,grok.x.com,AI家宽
+  - DOMAIN-SUFFIX,x.com,AI家宽
+  - DOMAIN-SUFFIX,twimg.com,AI家宽
+  - DOMAIN-SUFFIX,twitter.com,AI家宽
+  - DOMAIN-SUFFIX,sardine.ai,AI家宽
+
+  # --- 美国站点 → 家宽 ---
+  - DOMAIN-SUFFIX,hoover.org,AI家宽
+  - DOMAIN-SUFFIX,epochtimes.com,AI家宽
+  - DOMAIN-SUFFIX,gov,AI家宽
+  - DOMAIN-SUFFIX,mil,AI家宽
+
+  # --- 美国银行 / 支付 → 家宽 ---
+  - DOMAIN-SUFFIX,americanexpress.com,AI家宽
+  - DOMAIN-SUFFIX,capitalone.com,AI家宽
+  - DOMAIN-SUFFIX,capitalone360.com,AI家宽
+  - DOMAIN-SUFFIX,capitalonebank.com,AI家宽
+  - DOMAIN-SUFFIX,capitaloneshopping.com,AI家宽
+  - DOMAIN-SUFFIX,capitalonetravel.com,AI家宽
+  - DOMAIN-SUFFIX,online-metrix.net,AI家宽
+  - DOMAIN,capitalone.demdex.net,AI家宽
+  - DOMAIN,capitalone.tt.omtrdc.net,AI家宽
+  - DOMAIN,capitalone.sc.omtrdc.net,AI家宽
+  - DOMAIN-SUFFIX,wellsfargo.com,AI家宽
+  - DOMAIN-SUFFIX,wellsfargomedia.com,AI家宽
+  - DOMAIN-SUFFIX,bankofamerica.com,AI家宽
+  - DOMAIN-SUFFIX,interactivebrokers.com,AI家宽
+  - DOMAIN-SUFFIX,firstcard.app,AI家宽
+
+  # --- 其他 → 家宽 ---
+  - DOMAIN,client-rapi-missav.recombee.com,AI家宽
+  - DOMAIN-SUFFIX,missav.ws,AI家宽
+  - DOMAIN-SUFFIX,missav.ai,AI家宽
+  - DOMAIN-SUFFIX,hanime1.me,AI家宽
+  - DOMAIN-SUFFIX,hanimeone.me,AI家宽
+
+  # --- PayPal ---
+  - RULE-SET,paypal,💳PayPal
+  - DOMAIN-SUFFIX,paypal.com,💳PayPal
+  - DOMAIN-SUFFIX,paypalobjects.com,💳PayPal
+
+  # --- 加密货币 ---
+  - RULE-SET,binance,🪙加密货币
+  - RULE-SET,bybit,🪙加密货币
+  - DOMAIN-KEYWORD,binance,🪙加密货币
+  - DOMAIN-SUFFIX,bnbstatic.com,🪙加密货币
+  - DOMAIN-KEYWORD,bybit,🪙加密货币
+  - DOMAIN-SUFFIX,bycsi.com,🪙加密货币
+  - DOMAIN-SUFFIX,bytick.com,🪙加密货币
+
+  # --- Apple（域名、IP 段、APNs 全部进 🍎苹果服务）---
+  - DOMAIN-SUFFIX,push.apple.com,🍎苹果服务
+  - RULE-SET,apple,🍎苹果服务
+  - RULE-SET,icloud,🍎苹果服务
+  - IP-CIDR,17.0.0.0/8,🍎苹果服务,no-resolve
+  - IP-CIDR6,2620:149::/32,🍎苹果服务,no-resolve
+  - IP-CIDR6,2a01:b740::/32,🍎苹果服务,no-resolve
+
+  # --- 广告 ---
+  - RULE-SET,ads,广告过滤
+
+  # --- 国外常用 ---
+  - DOMAIN-SUFFIX,googleapis.cn,🔰国外流量
+  - RULE-SET,google,🔰国外流量
+  - RULE-SET,telegram,🔰国外流量,no-resolve
+  - RULE-SET,proxy,🔰国外流量
+
+  # --- 国内直连 ---
+  # cn-ip 不加 no-resolve：没匹配到的域名会先解析（经 02 的海外 DoH），落在国内 IP 就直连。
+  - RULE-SET,direct,DIRECT
+  - RULE-SET,cn-ip,DIRECT
+
+  - MATCH,⚓️其他流量

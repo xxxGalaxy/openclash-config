@@ -1,0 +1,114 @@
+[YAML]
+
+# 注意: proxy-groups 不带 "!",是追加模式。
+# 千万不要写成 proxy-groups!: ,那会清空机场的全部策略组。
++proxy-groups:
+  # 2026-12-01 部署 v2 时：原文件里的 'MESL' 组在 v2 中不存在（会导致内核起不来），改为 🔰国外流量。
+  - name: DNS-Out
+    type: select
+    proxies:
+      - dmit-reality
+      - '🔰国外流量'
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  prefer-h3: false
+  respect-rules: false
+  use-hosts: true
+  use-system-hosts: true
+
+  # 与机场 Loon 配置的 dns-server 相同,只用来解析下面 DoH 地址里的域名
+  default-nameserver!:
+    - 223.5.5.5
+    - 119.29.29.29
+
+  # 节点域名解析 = Mesl 专用 DNS(Clash 订阅的 nameserver、Loon 配置的 doh-server 都是这两个)。
+  # proxy-server-nameserver 永远直连,不会出现"解析节点要先连节点"的死循环。
+  # 不要混入 alidns 等其他 DNS:mihomo 会并发查询、取最快的结果,混进去等于机场 DNS 白设。
+  # 机场如果更换 DNS 地址,看 /etc/openclash/config/mesl.yaml 里的 nameserver 跟着改。
+  # 两个地址是占位符,在路由器上由 fill_secrets.sh 从 /root/oc_fill_secrets.env 填入。
+  proxy-server-nameserver!:
+    - '{{AIRPORT_DOH_1}}'
+    - '{{AIRPORT_DOH_2}}'
+
+  direct-nameserver!:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+
+  direct-nameserver-follow-policy: false
+
+  nameserver!:
+    - 'https://1.1.1.1/dns-query#DNS-Out'
+    - 'https://1.0.0.1/dns-query#DNS-Out'
+
+  # 2026-12-01 部署时补上：删除插件自动注入的 fallback（dns.cloudflare.com / dns.google，没有 #DNS-Out，会从路由器直连查询）
+  fallback-:
+
+  # 【改动】去掉 "!",改为合并模式:机场下发的条目保留,下面的条目追加/同名覆盖。
+  # 合并模式下键名不能以 + 开头(OpenClash 会出错,也不支持 <...> 转义),
+  # 所以 '+.xxx.com' 拆成两条等价写法:'xxx.com'(域名本身)+ '.xxx.com'(所有子域名)。
+  # 不要在这里写机场的节点域名(同名键会用你的旧值盖掉机场的新值)。
+  nameserver-policy:
+    '3gppnetwork.org': ['https://1.1.1.1/dns-query#AI家宽']
+    '.3gppnetwork.org': ['https://1.1.1.1/dns-query#AI家宽']
+    'chatgpt.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.chatgpt.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'openai.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.openai.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'oaistatic.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.oaistatic.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'oaiusercontent.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.oaiusercontent.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'claude.ai': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.claude.ai': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'claude.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.claude.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'anthropic.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    '.anthropic.com': ['https://1.1.1.1/dns-query#AI家宽', 'https://1.0.0.1/dns-query#AI家宽']
+    'capitalone.com': ['https://1.1.1.1/dns-query#AI家宽']
+    '.capitalone.com': ['https://1.1.1.1/dns-query#AI家宽']
+    'online-metrix.net': ['https://1.1.1.1/dns-query#AI家宽']
+    '.online-metrix.net': ['https://1.1.1.1/dns-query#AI家宽']
+    'demdex.net': ['https://1.1.1.1/dns-query#AI家宽']
+    '.demdex.net': ['https://1.1.1.1/dns-query#AI家宽']
+    'omtrdc.net': ['https://1.1.1.1/dns-query#AI家宽']
+    '.omtrdc.net': ['https://1.1.1.1/dns-query#AI家宽']
+    'geosite:cn':
+      - https://dns.alidns.com/dns-query
+      - https://doh.pub/dns-query
+    'geosite:geolocation-!cn':
+      - 'https://1.1.1.1/dns-query#DNS-Out'
+      - 'https://1.0.0.1/dns-query#DNS-Out'
+
+  # 【改动】由 "!" 替换改为前置追加,保留机场可能下发的过滤项
+  +fake-ip-filter:
+    - '+.3gppnetwork.org'
+    - '*.lan'
+    - '*.localdomain'
+    - '*.local'
+    - '+.msftconnecttest.com'
+    - '+.msftncsi.com'
+    - 'time.*.com'
+    - 'ntp.*.com'
+    - '+.pool.ntp.org'
+    # 以下取自机场 Loon 配置的 real-ip(作用等同 fake-ip-filter),
+    # 通配符按机场自己 Clash 订阅里的写法换算。主要照顾游戏机联机和 STUN/WebRTC 打洞。
+    - '+.srv.nintendo.net'
+    - '+.stun.playstation.net'
+    - 'xbox.*.microsoft.com'
+    - 'xbox.*.*.microsoft.com'
+    - '+.xboxlive.com'
+    - '+.turn.twilio.com'
+    - '+.stun.twilio.com'
+    - 'stun.syncthing.net'
+    - '+.stun.*.*'
+    - '+.stun.*.*.*'
+    - '+.stun.*.*.*.*'
+    - '+.stun.*.*.*.*.*'
+
+profile:
+  store-selected: true
+  store-fake-ip: true

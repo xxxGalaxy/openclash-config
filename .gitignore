@@ -1,0 +1,8 @@
+# 密钥和本地记录，永远不要提交
+secrets.local
+*.local
+*.local.md
+*.env
+*.bak*
+.DS_Store
+*.local.js
