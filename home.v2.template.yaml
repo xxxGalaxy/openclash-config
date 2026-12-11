@@ -232,12 +232,13 @@ proxy-groups:
       - dmit-reality
       - 🔰国外流量
 
-  # 加密货币（Binance、Bybit）：默认机场。
+  # 加密货币（Binance、Bybit）：默认机场，可切台湾节点或 dmit。
   # 注意：Binance / Bybit 限制美国 IP，dmit 出口是美国家宽，切过去可能被拒。
   - name: 🪙加密货币
     type: select
     proxies:
       - 🔰国外流量
+      - 🇹🇼台湾
       - dmit-reality
 
   # Apple 全部（域名、17.0.0.0/8、APNs）。默认走机场，可手动切 DIRECT。
@@ -247,6 +248,25 @@ proxy-groups:
     proxies:
       - 🔰国外流量
       - DIRECT
+
+  # 游戏平台（Steam、Epic、EA、育碧、暴雪、GOG、Rockstar、Riot，以及 Xbox、PlayStation、Nintendo 主机）
+  # 的商店、社区、登录、好友。
+  # 默认走机场（Steam 社区等在国内打不开，商店直连也不稳），可手动切 DIRECT。
+  # 注意：选 DIRECT 时这部分流量用真实 IP 直连。
+  - name: 🎮游戏平台
+    type: select
+    proxies:
+      - 🔰国外流量
+      - DIRECT
+
+  # 游戏下载（上面各平台的下载 CDN 和国内 CDN）。默认 DIRECT：国内 CDN 快，也不占机场流量。
+  # 直连时 mihomo 用 direct-nameserver（阿里 / 腾讯 DoH）解析，会拿到国内 CDN 的地址。
+  # 下载慢或连不上时切到 🔰国外流量。
+  - name: 📥游戏下载
+    type: select
+    proxies:
+      - DIRECT
+      - 🔰国外流量
 
   - name: 广告过滤
     type: select
@@ -355,6 +375,94 @@ rule-providers:
     format: mrs
     url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/bybit.mrs
     path: ./rule_provider/bybit.mrs
+    interval: 86400
+  # 游戏下载 CDN（Steam、Epic、暴雪、EA、育碧、GOG、Rockstar、Riot、Xbox、PlayStation 及其国内 CDN），约 490 条。
+  # 注意：里面也有 dl.delivery.mp.microsoft.com（Windows 更新 / 微软商店下载），这些也会走 📥游戏下载。
+  game-download:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/category-game-platforms-download.mrs
+    path: ./rule_provider/game-download.mrs
+    interval: 86400
+  # 各游戏平台的全部域名（商店、社区、登录、CDN）
+  steam:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/steam.mrs
+    path: ./rule_provider/steam.mrs
+    interval: 86400
+  epicgames:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/epicgames.mrs
+    path: ./rule_provider/epicgames.mrs
+    interval: 86400
+  ea:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/ea.mrs
+    path: ./rule_provider/ea.mrs
+    interval: 86400
+  ubisoft:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/ubisoft.mrs
+    path: ./rule_provider/ubisoft.mrs
+    interval: 86400
+  blizzard:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/blizzard.mrs
+    path: ./rule_provider/blizzard.mrs
+    interval: 86400
+  gog:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/gog.mrs
+    path: ./rule_provider/gog.mrs
+    interval: 86400
+  rockstar:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/rockstar.mrs
+    path: ./rule_provider/rockstar.mrs
+    interval: 86400
+  riot:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/riot.mrs
+    path: ./rule_provider/riot.mrs
+    interval: 86400
+  # 主机平台。xbox 里还有 Minecraft / Mojang、Bethesda 的域名
+  xbox:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/xbox.mrs
+    path: ./rule_provider/xbox.mrs
+    interval: 86400
+  playstation:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/playstation.mrs
+    path: ./rule_provider/playstation.mrs
+    interval: 86400
+  nintendo:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://testingcf.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo/geosite/nintendo.mrs
+    path: ./rule_provider/nintendo.mrs
     interval: 86400
   # 广告：anti-AD 纯域名列表（约 10.8 万条，纯文本，比原来 20 万条 yaml 轻）。
   # 内存紧张时可换成 MetaCubeX 的 geosite/category-ads-all.mrs（约 900 条，覆盖少得多）。
@@ -491,6 +599,27 @@ rules:
   - IP-CIDR,17.0.0.0/8,🍎苹果服务,no-resolve
   - IP-CIDR6,2620:149::/32,🍎苹果服务,no-resolve
   - IP-CIDR6,2a01:b740::/32,🍎苹果服务,no-resolve
+
+  # --- 游戏下载（必须在各平台规则集前面，否则下载会被平台规则先匹配走）---
+  # 两条补充：steamcontent.com 新的缓存节点；st.dl.pinyuncloud.com 是 Steam 国内 CDN，下载列表里没有。
+  - DOMAIN-SUFFIX,steamcontent.com,📥游戏下载
+  - DOMAIN,st.dl.pinyuncloud.com,📥游戏下载
+  - RULE-SET,game-download,📥游戏下载
+
+  # --- 游戏平台（商店、社区、登录、好友）---
+  # 注意：riot 里有 leagueoflegends.cn、lpl.com.cn，steam 里有 csgo / dota2 的国服域名，也会走 🎮游戏平台。
+  - RULE-SET,steam,🎮游戏平台
+  - RULE-SET,epicgames,🎮游戏平台
+  - RULE-SET,ea,🎮游戏平台
+  - RULE-SET,ubisoft,🎮游戏平台
+  - RULE-SET,blizzard,🎮游戏平台
+  - RULE-SET,gog,🎮游戏平台
+  - RULE-SET,rockstar,🎮游戏平台
+  - RULE-SET,riot,🎮游戏平台
+  # 主机：Xbox / Microsoft 账号登录（live.com 等）仍按上面的规则直连；Switch 国行（nintendoswitch.cn 等）也会走这里。
+  - RULE-SET,xbox,🎮游戏平台
+  - RULE-SET,playstation,🎮游戏平台
+  - RULE-SET,nintendo,🎮游戏平台
 
   # --- 广告 ---
   - RULE-SET,ads,广告过滤
