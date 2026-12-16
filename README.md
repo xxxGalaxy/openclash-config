@@ -10,6 +10,8 @@
 |---|---|
 | `home.v2.template.yaml` | 当前使用的配置模板（v2：mesl 为主力订阅，weini、ikuuu 备用） |
 | `home.template.yaml` | 旧版 v1 模板，留作参考 |
+| `rules/ai-home.txt` | 走 AI家宽 的域名列表。路由器从 GitHub 读取，改了不用重新生成配置 |
+| `push_rules.sh` | 改完 `rules/` 后运行：提交、推送，并让路由器立即重新读取 |
 | `02_dns_secure_cloudflare_merge.txt` | OpenClash 覆写模块：DNS 安全配置（外国域名经代理走 Cloudflare DoH，国内域名走阿里 / 腾讯 DoH） |
 | `clash-verge/dns_secure_cloudflare.js` | 上面 DNS 配置的 Clash Verge Rev 扩展脚本版 |
 | `clash-verge/render_local.sh` | 在本机运行，从 `secrets.local` 填好机场 DoH，生成可直接粘贴的 `dns_secure_cloudflare.local.js` |
@@ -38,6 +40,27 @@ AIRPORT_DOH_2="<机场 DoH 地址 2>"
 本机的 `secrets.local`（不提交）也写 `AIRPORT_DOH_1=…`、`AIRPORT_DOH_2=…` 两行，不加引号。
 
 任何一个值缺失，脚本都会报错退出，不生成文件。
+
+## 日常改规则（不用重新生成配置）
+
+要让某个域名走 AI家宽，只改 `rules/ai-home.txt`，一行一条：
+
+```text
++.example.com      # example.com 和所有子域名
+login.example.com  # 只匹配这一个域名
+```
+
+然后运行：
+
+```sh
+sh push_rules.sh "加了 example.com"
+```
+
+脚本会检查格式、提交并推送、等 GitHub 缓存更新，然后让路由器立即重新下载（不重启 OpenClash）。不运行脚本只 `git push` 也行，路由器每小时会自动更新一次。
+
+这个文件里的域名只能被送去 AI家宽（目标写在配置里），就算写错或者文件被改，也不会让流量变成直连。下载失败时路由器继续用上次缓存的版本。
+
+改策略组、加新的规则集或者按端口 / IP 的规则，仍然要改模板、重新生成配置并重启。
 
 ## 在路由器上部署
 

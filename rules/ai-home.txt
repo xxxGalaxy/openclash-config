@@ -1,0 +1,94 @@
+# 走 AI家宽（dmit 美国家宽出口）的域名列表。
+# 路由器的配置用 RULE-SET,ai-home,AI家宽 引用本文件，从 GitHub 读取，每小时自动更新一次。
+# 改完后运行 sh push_rules.sh，会提交、推送，并让路由器马上重新读取，不用重新生成配置，也不用重启。
+#
+# 写法（mihomo domain 规则集，text 格式，一行一条）：
+#   +.example.com   example.com 本身和它的所有子域名（等于 DOMAIN-SUFFIX）
+#   example.com     只匹配这一个域名（等于 DOMAIN）
+# 只能写域名。按端口或 IP 的规则（比如 WiFi Calling 的 UDP 500/4500）留在配置模板里。
+# 注意：这里的域名只能被送去 AI家宽，没法改成直连，所以就算写错也不会造成真实 IP 泄露。
+
+# AI
++.chatgpt.com
++.openai.com
++.oaistatic.com
++.oaiusercontent.com
++.claude.ai
++.claude.com
++.anthropic.com
+
+# IP 检测站（让检测结果和 AI 出口一致）
++.ipinfo.io
++.ipify.org
++.ip.net.coffee
++.ippure.com
+
+# WiFi Calling（T-Mobile）
++.3gppnetwork.org
++.t-mobile.com
+fp-us-tmobile.rcs.telephony.goog
+
+# Google Gemini 与 Google 登录
+gemini.google.com
+geminiweb-pa.googleapis.com
+geminiweb-pa.clients.google.com
+aistudio.google.com
+ai.google.dev
+generativelanguage.googleapis.com
+deepmind.google
++.deepmind.com
++.makersuite.google.com
+accounts.google.com
+oauth2.googleapis.com
+securetoken.googleapis.com
+
+# Grok / X
++.grok.com
++.x.ai
++.xai.dev
+grok.x.com
++.x.com
++.twimg.com
++.twitter.com
++.sardine.ai
+
+# 美国站点
++.hoover.org
++.epochtimes.com
++.gov
++.mil
+
+# 美国银行 / 支付
++.americanexpress.com
++.capitalone.com
++.capitalone360.com
++.capitalonebank.com
++.capitaloneshopping.com
++.capitalonetravel.com
++.online-metrix.net
+capitalone.demdex.net
+capitalone.tt.omtrdc.net
+capitalone.sc.omtrdc.net
++.wellsfargo.com
++.wellsfargomedia.com
++.bankofamerica.com
++.interactivebrokers.com
++.firstcard.app
+
+# 其他
+client-rapi-missav.recombee.com
++.missav.ws
++.missav.ai
++.hanime1.me
++.hanimeone.me
+
+# 美国三大信用局（Equifax、Experian、TransUnion）
++.equifax.com
++.experian.com
++.experianidworks.com
++.transunion.com
++.annualcreditreport.com
++.optoutprescreen.com
+# TransUnion 旗下的设备指纹服务 iovation（信用局和很多银行登录时会用）
++.iovation.com
++.iesnare.com

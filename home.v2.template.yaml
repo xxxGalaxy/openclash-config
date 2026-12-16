@@ -278,6 +278,17 @@ proxy-groups:
 # direct 名字不能改：02 模块的 nameserver-policy 引用 rule-set:direct。
 # ---------------------------------------------------------------------
 rule-providers:
+  # 自己维护的 AI家宽 域名列表（本仓库 rules/ai-home.txt）。
+  # 经 🔰国外流量 下载（raw.githubusercontent.com 在国内直连不通），每小时更新一次；
+  # 改完运行 push_rules.sh 可立即生效。下载失败时继续用上次缓存的文件。
+  ai-home:
+    type: http
+    behavior: domain
+    format: text
+    url: https://raw.githubusercontent.com/xxxGalaxy/openclash-config/main/rules/ai-home.txt
+    path: ./rule_provider/ai-home.txt
+    proxy: 🔰国外流量
+    interval: 3600
   direct:
     type: http
     behavior: domain
@@ -489,26 +500,12 @@ rules:
   # --- AI → 家宽 ---
   - RULE-SET,anthropic,AI家宽
   - RULE-SET,openai,AI家宽
-  - DOMAIN-SUFFIX,chatgpt.com,AI家宽
-  - DOMAIN-SUFFIX,openai.com,AI家宽
-  - DOMAIN-SUFFIX,oaistatic.com,AI家宽
-  - DOMAIN-SUFFIX,oaiusercontent.com,AI家宽
-  - DOMAIN-SUFFIX,claude.ai,AI家宽
-  - DOMAIN-SUFFIX,claude.com,AI家宽
-  - DOMAIN-SUFFIX,anthropic.com,AI家宽
-
-  # --- IP 检测站（让检测结果和 AI 出口一致）---
-  - DOMAIN-SUFFIX,ipinfo.io,AI家宽
-  - DOMAIN-SUFFIX,ipify.org,AI家宽
-  - DOMAIN-SUFFIX,ip.net.coffee,AI家宽
-  - DOMAIN-SUFFIX,ippure.com,AI家宽
+  # 自己维护的家宽域名列表（rules/ai-home.txt，从 GitHub 读取，改完不用重新生成配置）
+  - RULE-SET,ai-home,AI家宽
 
   # --- WiFi Calling（T-Mobile）→ 家宽 ---
   # IKE/IPsec 走 UDP 500/4500，按端口匹配。
   # 注意：局域网里其他 IPsec VPN 的流量也会走家宽。
-  - DOMAIN-SUFFIX,3gppnetwork.org,AI家宽
-  - DOMAIN-SUFFIX,t-mobile.com,AI家宽
-  - DOMAIN,fp-us-tmobile.rcs.telephony.goog,AI家宽
   - AND,((NETWORK,udp),(DST-PORT,500)),AI家宽
   - AND,((NETWORK,udp),(DST-PORT,4500)),AI家宽
 
@@ -523,60 +520,6 @@ rules:
   - DOMAIN-SUFFIX,onedrive.com,DIRECT
   - DOMAIN-SUFFIX,1drv.com,DIRECT
   - DOMAIN-SUFFIX,sharepoint.com,DIRECT
-
-  # --- Google Gemini 与 Google 登录 → 家宽 ---
-  - DOMAIN,gemini.google.com,AI家宽
-  - DOMAIN,geminiweb-pa.googleapis.com,AI家宽
-  - DOMAIN,geminiweb-pa.clients.google.com,AI家宽
-  - DOMAIN,aistudio.google.com,AI家宽
-  - DOMAIN,ai.google.dev,AI家宽
-  - DOMAIN,generativelanguage.googleapis.com,AI家宽
-  - DOMAIN,deepmind.google,AI家宽
-  - DOMAIN-SUFFIX,deepmind.com,AI家宽
-  - DOMAIN-SUFFIX,makersuite.google.com,AI家宽
-  - DOMAIN,accounts.google.com,AI家宽
-  - DOMAIN,oauth2.googleapis.com,AI家宽
-  - DOMAIN,securetoken.googleapis.com,AI家宽
-
-  # --- Grok / X → 家宽 ---
-  - DOMAIN-SUFFIX,grok.com,AI家宽
-  - DOMAIN-SUFFIX,x.ai,AI家宽
-  - DOMAIN-SUFFIX,xai.dev,AI家宽
-  - DOMAIN,grok.x.com,AI家宽
-  - DOMAIN-SUFFIX,x.com,AI家宽
-  - DOMAIN-SUFFIX,twimg.com,AI家宽
-  - DOMAIN-SUFFIX,twitter.com,AI家宽
-  - DOMAIN-SUFFIX,sardine.ai,AI家宽
-
-  # --- 美国站点 → 家宽 ---
-  - DOMAIN-SUFFIX,hoover.org,AI家宽
-  - DOMAIN-SUFFIX,epochtimes.com,AI家宽
-  - DOMAIN-SUFFIX,gov,AI家宽
-  - DOMAIN-SUFFIX,mil,AI家宽
-
-  # --- 美国银行 / 支付 → 家宽 ---
-  - DOMAIN-SUFFIX,americanexpress.com,AI家宽
-  - DOMAIN-SUFFIX,capitalone.com,AI家宽
-  - DOMAIN-SUFFIX,capitalone360.com,AI家宽
-  - DOMAIN-SUFFIX,capitalonebank.com,AI家宽
-  - DOMAIN-SUFFIX,capitaloneshopping.com,AI家宽
-  - DOMAIN-SUFFIX,capitalonetravel.com,AI家宽
-  - DOMAIN-SUFFIX,online-metrix.net,AI家宽
-  - DOMAIN,capitalone.demdex.net,AI家宽
-  - DOMAIN,capitalone.tt.omtrdc.net,AI家宽
-  - DOMAIN,capitalone.sc.omtrdc.net,AI家宽
-  - DOMAIN-SUFFIX,wellsfargo.com,AI家宽
-  - DOMAIN-SUFFIX,wellsfargomedia.com,AI家宽
-  - DOMAIN-SUFFIX,bankofamerica.com,AI家宽
-  - DOMAIN-SUFFIX,interactivebrokers.com,AI家宽
-  - DOMAIN-SUFFIX,firstcard.app,AI家宽
-
-  # --- 其他 → 家宽 ---
-  - DOMAIN,client-rapi-missav.recombee.com,AI家宽
-  - DOMAIN-SUFFIX,missav.ws,AI家宽
-  - DOMAIN-SUFFIX,missav.ai,AI家宽
-  - DOMAIN-SUFFIX,hanime1.me,AI家宽
-  - DOMAIN-SUFFIX,hanimeone.me,AI家宽
 
   # --- PayPal ---
   - RULE-SET,paypal,💳PayPal
