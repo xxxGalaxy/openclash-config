@@ -39,6 +39,25 @@ proxies:
       short-id: "{{DMIT_SID}}"
       support-x25519mlkem768: true
 
+  # 同一个 dmit 节点（参数和上面一样，改一处要两处一起改），但先经 🛰️中转节点 里选的机场节点再连过去（出口不变，仍是家宽）。
+  # 直连 dmit 丢包严重时（多在晚高峰），在面板把 AI家宽 切到这个。
+  - name: dmit中转
+    type: vless
+    server: "{{DMIT_SERVER}}"
+    port: 443
+    uuid: "{{DMIT_UUID}}"
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: support.amd.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: "{{DMIT_PBK}}"
+      short-id: "{{DMIT_SID}}"
+      support-x25519mlkem768: true
+    dialer-proxy: 🛰️中转节点
+
 # ---------------------------------------------------------------------
 # 机场订阅：只当节点来源。换机场 = 改这里的 url。
 # 2026-12-23：weini 为主力，ikuuu 备用，mesl 已删掉。
@@ -201,10 +220,19 @@ proxy-groups:
       - 🔰国外流量
       - 🛟自动切换
 
+  # 直连 / 中转开关。默认直连。
   - name: AI家宽
     type: select
     proxies:
       - dmit-reality
+      - dmit中转
+
+  # 只决定 dmit中转 走哪个机场节点；不直接承载网站流量。中转会消耗机场流量。
+  - name: 🛰️中转节点
+    type: select
+    empty-fallback: REJECT
+    use:
+      - weini
 
   # PayPal：默认 dmit（美国家宽），可切机场。
   - name: 💳PayPal
