@@ -25,14 +25,11 @@ dns:
     - 223.5.5.5
     - 119.29.29.29
 
-  # 节点域名解析 = Mesl 专用 DNS(Clash 订阅的 nameserver、Loon 配置的 doh-server 都是这两个)。
+  # 节点域名解析用国内 DoH（阿里 / 腾讯，写成 IP 形式，不依赖先解析 DoH 域名）。
   # proxy-server-nameserver 永远直连,不会出现"解析节点要先连节点"的死循环。
-  # 不要混入 alidns 等其他 DNS:mihomo 会并发查询、取最快的结果,混进去等于机场 DNS 白设。
-  # 机场如果更换 DNS 地址,看 /etc/openclash/config/mesl.yaml 里的 nameserver 跟着改。
-  # 两个地址是占位符,在路由器上由 fill_secrets.sh 从 /root/oc_fill_secrets.env 填入。
   proxy-server-nameserver!:
-    - '{{AIRPORT_DOH_1}}'
-    - '{{AIRPORT_DOH_2}}'
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
 
   direct-nameserver!:
     - https://dns.alidns.com/dns-query

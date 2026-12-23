@@ -1,5 +1,5 @@
 # =====================================================================
-# 自写 OpenClash 配置 v2（草稿，2026-12-01）：mesl 为主力机场
+# 自写 OpenClash 配置 v2：weini 为主力机场，ikuuu 备用（2026-12-23 起，之前主力是 mesl）
 # 基于 v1（home.template.yaml）；规则、规则集、DNS 处理与 v1 相同，只改了订阅和策略组。
 #
 # 本文件只管四块：节点、机场订阅(proxy-providers)、策略组、规则集+规则。
@@ -41,18 +41,16 @@ proxies:
 
 # ---------------------------------------------------------------------
 # 机场订阅：只当节点来源。换机场 = 改这里的 url。
-# v2：mesl 为主力，weini、ikuuu 降为备用。
+# 2026-12-23：weini 为主力，ikuuu 备用，mesl 已删掉。
 # ---------------------------------------------------------------------
 proxy-providers:
-  # ---- 主力：mesl ----
-  # flag=anytls，全部是 anytls 节点（约 171 个，其中约 50 个家宽）。
-  # UA 必须是 clash-verge，用 "Clash" 会返回 0 个节点。
-  mesl:
+  # ---- 主力：weini ----
+  weini:
     type: http
-    url: "{{MESL_URL}}"
-    path: ./proxy_provider/mesl.yaml
+    url: "{{WEINI_URL}}"
+    path: ./proxy_provider/weini.yaml
     interval: 43200
-    # 国内直连能否拉到未验证，经 dmit 下载更稳（一次约 360 KB）
+    # 订阅域名在国内直连会被断开（EOF），经 dmit 下载
     proxy: dmit-reality
     header:
       User-Agent: ["clash-verge/v2.4.5"]
@@ -63,23 +61,8 @@ proxy-providers:
       interval: 600
       lazy: true
 
-  # ---- 备用：weini、ikuuu ----
-  # 停用某个时：删掉它的 provider，再把 📦备用机场 use 里的名字删掉。
-  weini:
-    type: http
-    url: "{{WEINI_URL}}"
-    path: ./proxy_provider/weini.yaml
-    interval: 86400
-    # 订阅域名在国内直连会被断开（EOF），经 dmit 下载
-    proxy: dmit-reality
-    header:
-      User-Agent: ["clash-verge/v2.4.5"]
-    exclude-filter: "(?i)剩余|到期|官网|套餐|重置"
-    health-check:
-      enable: true
-      url: https://www.gstatic.com/generate_204
-      interval: 1800
-      lazy: true
+  # ---- 备用：ikuuu ----
+  # 停用它时：删掉这个 provider，📦备用机场 也要换掉。
   ikuuu:
     type: http
     url: "{{IKUUU_URL}}"
@@ -97,7 +80,7 @@ proxy-providers:
 # ---------------------------------------------------------------------
 # 策略组
 # 自动测速、地区组、备用组排除 2x 及以上倍率：
-#   兼容两种写法 "| 3x"（weini）和 "[3X]"（mesl）；0.x / 1x 保留。
+#   兼容两种写法 "| 3x" 和 "[3X]"；0.x / 1x 保留。
 # 高倍率节点仍可在 🎯手动选择 / 📦备用机场 里手动选。
 # 凡是只靠订阅的组都设了 empty-fallback: REJECT（或带一个子组作静态成员），订阅为空时不会退化成直连。
 # 2026-12-04：url-test 组的 REJECT 成员改为 empty-fallback（节点被误判全挂时不再卡在 REJECT）。
@@ -116,8 +99,8 @@ proxy-groups:
       - 🎯手动选择
       - 📦备用机场
 
-  # 主力 mesl 不可用（订阅 403 / 节点全挂）时自动切到备用机场。
-  # 两边都不可用时 fallback 退回第一个成员 ✈️自动测速；mesl 为空时它是 REJECT，仍然不会直连。
+  # 主力 weini 不可用（订阅拉不到 / 节点全挂）时自动切到备用机场。
+  # 两边都不可用时 fallback 退回第一个成员 ✈️自动测速；weini 为空时它是 REJECT，仍然不会直连。
   - name: 🛟自动切换
     type: fallback
     proxies:
@@ -126,14 +109,13 @@ proxy-groups:
     url: https://www.gstatic.com/generate_204
     interval: 300
 
-  # mesl 节点多，测速间隔放宽到 10 分钟，减轻路由器负担
   - name: ✈️自动测速
     type: url-test
     # 订阅为空时拒绝连接，防止退化成 COMPATIBLE(=直连)。不再把 REJECT 写成成员：
     # 写成成员时它排在节点前面，节点被误判全挂就会落到 REJECT；现在会退回第一个节点。
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
     interval: 600
@@ -143,7 +125,7 @@ proxy-groups:
     type: url-test
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     filter: "香港|HK"
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
@@ -154,7 +136,7 @@ proxy-groups:
     type: url-test
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     filter: "日本|JP"
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
@@ -165,7 +147,7 @@ proxy-groups:
     type: url-test
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     filter: "新加坡|SG"
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
@@ -176,7 +158,7 @@ proxy-groups:
     type: url-test
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     filter: "美国|US"
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
@@ -187,26 +169,25 @@ proxy-groups:
     type: url-test
     empty-fallback: REJECT
     use:
-      - mesl
+      - weini
     filter: "台湾|TW"
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
 
-  # mesl 全部节点手动挑选。第一个静态成员是默认值，所以默认等于自动测速。
+  # weini 全部节点手动挑选（含高倍率）。第一个静态成员是默认值，所以默认等于自动测速。
   - name: 🎯手动选择
     type: select
     proxies:
       - ✈️自动测速
     use:
-      - mesl
+      - weini
 
   - name: 📦备用机场
     type: url-test
     empty-fallback: REJECT
     use:
-      - weini
       - ikuuu
     exclude-filter: "(?i)(\\| *|\\[)([2-9]|[1-9][0-9]+)(\\.[0-9]+)?x"
     url: https://www.gstatic.com/generate_204

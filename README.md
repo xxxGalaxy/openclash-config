@@ -2,13 +2,13 @@
 
 自己写的 mihomo（Clash Meta）配置，用在 OpenWrt 路由器的 OpenClash 上，另附一份 Clash Verge Rev 用的 DNS 扩展脚本。
 
-仓库里没有任何密钥：订阅链接、节点参数、服务器 IP 和机场 DoH 地址都是 `{{占位符}}`，在路由器上由 `fill_secrets.sh` 填入，Clash Verge 脚本在本机由 `render_local.sh` 填入。
+仓库里没有任何密钥：订阅链接、节点参数和服务器 IP 都是 `{{占位符}}`（Clash Verge 脚本里的机场 DoH 也是），在路由器上由 `fill_secrets.sh` 填入，Clash Verge 脚本在本机由 `render_local.sh` 填入。
 
 ## 文件
 
 | 文件 | 说明 |
 |---|---|
-| `home.v2.template.yaml` | 当前使用的配置模板（v2：mesl 为主力订阅，weini、ikuuu 备用） |
+| `home.v2.template.yaml` | 当前使用的配置模板（v2：weini 为主力订阅，ikuuu 备用） |
 | `home.template.yaml` | 旧版 v1 模板，留作参考 |
 | `rules/ai-home.txt` | 走 AI家宽 的域名列表。路由器从 GitHub 读取，改了不用重新生成配置 |
 | `push_rules.sh` | 改完 `rules/` 后运行：提交、推送，并让路由器立即重新读取 |
@@ -23,18 +23,16 @@
 
 | 占位符 | 来源（路由器上） |
 |---|---|
-| `{{MESL_URL}}` `{{WEINI_URL}}` `{{IKUUU_URL}}` | `uci openclash.@config_subscribe[].address`（按订阅名） |
+| `{{WEINI_URL}}` `{{IKUUU_URL}}` | `uci openclash.@config_subscribe[].address`（按订阅名） |
 | `{{DMIT_SERVER}}` `{{DMIT_UUID}}` `{{DMIT_PBK}}` `{{DMIT_SID}}` | `/etc/openclash/overwrite/01_residential_chain` |
 | `{{DMIT_IP}}` `{{ATT_EXIT_IP}}` | `/root/oc_fill_secrets.env`，或同名环境变量。`DMIT_IP` 没给时，如果 `DMIT_SERVER` 是 IPv4 就直接用它 |
-| `{{AIRPORT_DOH_1}}` `{{AIRPORT_DOH_2}}` | 机场专用 DoH（`proxy-server-nameserver`，解析节点域名）。路由器上来自 `/root/oc_fill_secrets.env`，本机来自 `secrets.local` |
+| `{{AIRPORT_DOH_1}}` `{{AIRPORT_DOH_2}}` | 机场专用 DoH，只有 Clash Verge 脚本用（本机 `secrets.local`）。路由器的 02 模块直接用国内 DoH |
 
 `/root/oc_fill_secrets.env` 的格式（权限设成 600）：
 
 ```sh
 DMIT_IP=<自建节点的 IP>
 ATT_EXIT_IP=<家宽出口 IP>
-AIRPORT_DOH_1="<机场 DoH 地址 1>"
-AIRPORT_DOH_2="<机场 DoH 地址 2>"
 ```
 
 本机的 `secrets.local`（不提交）也写 `AIRPORT_DOH_1=…`、`AIRPORT_DOH_2=…` 两行，不加引号。

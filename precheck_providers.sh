@@ -4,7 +4,7 @@
 # 退出码 0 = 全部通过；1 = 有订阅不可用
 
 # 名字:UA，要和 home.template.yaml 里的 proxy-providers 一致
-LIST="weini:clash-verge/v2.4.5 ikuuu:clash-verge/v2.4.5 mesl:clash-verge/v2.4.5"
+LIST="weini:clash-verge/v2.4.5 ikuuu:clash-verge/v2.4.5"
 
 sub_url() {
   i=0

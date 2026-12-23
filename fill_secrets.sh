@@ -2,7 +2,7 @@
 # 在路由器上运行：把模板里的双花括号占位符换成真实值，密钥不经过电脑。
 #   订阅链接 ← uci openclash.@config_subscribe[].address（按订阅名）
 #   dmit 参数 ← /etc/openclash/overwrite/01_residential_chain
-#   防环路 IP、机场 DoH ← /root/oc_fill_secrets.env（DMIT_IP、ATT_EXIT_IP、AIRPORT_DOH_1/2），也可用同名环境变量
+#   防环路 IP ← /root/oc_fill_secrets.env（DMIT_IP、ATT_EXIT_IP），也可用同名环境变量
 #     DMIT_IP 没给时，如果 01 模块里的 server 是 IPv4，就直接用它
 # 用法: sh fill_secrets.sh <模板> <输出文件>（配置模板和 02 DNS 模块都用它生成）
 # 只读取 uci 和 01 模块，不改任何 OpenClash 设置，也不重启。
@@ -41,20 +41,19 @@ field() {
 
 WEINI_URL=$(sub_url weini)
 IKUUU_URL=$(sub_url ikuuu)
-MESL_URL=$(sub_url mesl)
 DMIT_SERVER=$(field server)
 DMIT_UUID=$(field uuid)
 DMIT_PBK=$(field public-key)
 DMIT_SID=$(field short-id)
 
-# 防环路 IP 和机场 DoH（不写进模板，公开仓库里只有占位符）
+# 防环路 IP（不写进模板，公开仓库里只有占位符）
 [ -f "$ENVF" ] && . "$ENVF"
 if [ -z "$DMIT_IP" ] && echo "$DMIT_SERVER" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'; then
   DMIT_IP=$DMIT_SERVER
 fi
-export WEINI_URL IKUUU_URL MESL_URL DMIT_SERVER DMIT_UUID DMIT_PBK DMIT_SID DMIT_IP ATT_EXIT_IP AIRPORT_DOH_1 AIRPORT_DOH_2
+export WEINI_URL IKUUU_URL DMIT_SERVER DMIT_UUID DMIT_PBK DMIT_SID DMIT_IP ATT_EXIT_IP
 
-KEYS="WEINI_URL IKUUU_URL MESL_URL DMIT_SERVER DMIT_UUID DMIT_PBK DMIT_SID DMIT_IP ATT_EXIT_IP AIRPORT_DOH_1 AIRPORT_DOH_2"
+KEYS="WEINI_URL IKUUU_URL DMIT_SERVER DMIT_UUID DMIT_PBK DMIT_SID DMIT_IP ATT_EXIT_IP"
 for k in $KEYS; do
   eval "v=\$$k"
   [ -n "$v" ] || { echo "缺少 $k，未生成文件"; exit 1; }
